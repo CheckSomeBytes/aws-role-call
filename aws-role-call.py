@@ -22,7 +22,7 @@ print('''
 /_/  |_|__/|__//____/  /_/ |_|\____/_/\___/   \____/\__,_/_/_/
 ''')
 
-# parse arguements 
+# parse arguments 
 parser = argparse.ArgumentParser(description="AWS IAM Role Trust Policy Auditor")
 parser.add_argument('--profile', help="AWS CLI profile name")
 parser.add_argument('-V', '--superVerbose',  action='store_true', help="moreVerbose")
