@@ -10,16 +10,17 @@ from configparser import ConfigParser
 import argparse
 from typing import List, Dict, Tuple, Optional, Any
 
+# Constants
+AWS_CONFIG_FILE = os.path.expanduser("~/.aws/credentials")
+GITHUB_URL = "https://raw.githubusercontent.com/fwdcloudsec/known_aws_accounts/main/accounts.yaml"
+
 print('''
     ___ _       _______    ____        __        ______      ____
    /   | |     / / ___/   / __ \____  / /__     / ____/___ _/ / /
-  / /| | | /| / /\__ \   / /_/ / __ \/ / _ \   / /   / __ `/ / / 
- / ___ | |/ |/ /___/ /  / _, _/ /_/ / /  __/  / /___/ /_/ / / /  
-/_/  |_|__/|__//____/  /_/ |_|\____/_/\___/   \____/\__,_/_/_/  
+  / /| | | /| / /\__ \   / /_/ / __ \/ / _ \   / /   / __ `/ / /
+ / ___ | |/ |/ /___/ /  / _, _/ /_/ / /  __/  / /___/ /_/ / / /
+/_/  |_|__/|__//____/  /_/ |_|\____/_/\___/   \____/\__,_/_/_/
 ''')
-
-AWS_CONFIG_FILE = os.path.expanduser("~/.aws/credentials")
-githubURL = "https://raw.githubusercontent.com/fwdcloudsec/known_aws_accounts/main/accounts.yaml"
 
 # parse arguements 
 parser = argparse.ArgumentParser(description="AWS IAM Role Trust Policy Auditor")
@@ -142,7 +143,7 @@ def extract_account_ids_from_trust_policies(roles: List[Dict[str, Any]]) -> Dict
     return account_to_roles
 
 def get_known_accounts() -> Dict[str, str]:
-    response = requests.get(githubURL)
+    response = requests.get(GITHUB_URL)
     if response.status_code == 200:
         accounts_list = yaml.safe_load(response.text)
         id_to_vendor = {}
