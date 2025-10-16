@@ -8,6 +8,7 @@ import requests
 import os
 from configparser import ConfigParser
 import argparse
+from typing import List, Dict, Tuple, Optional, Any
 
 print('''
     ___ _       _______    ____        __        ______      ____
@@ -33,18 +34,18 @@ verbose = args.verbose
 superVerbose = args.superVerbose
 
 
-# Build functions to easily add verbose functionality 
-def v(printString, printValue):
+# Build functions to easily add verbose functionality
+def v(printString: str, printValue: Any) -> None:
     if verbose or superVerbose:
         print (str(printString)+": "+str(printValue))
 
-def vv(printString, printValue):
+def vv(printString: str, printValue: Any) -> None:
     if superVerbose:
         print (str(printString)+": "+str(printValue))
 
 
-# Create new aws profile 
-def create_profile(profile_name, access_key, secret_key):
+# Create new aws profile
+def create_profile(profile_name: str, access_key: str, secret_key: str) -> None:
     config = ConfigParser()
     config.read(AWS_CONFIG_FILE)
     # Check to see if profile already exists
@@ -60,7 +61,7 @@ def create_profile(profile_name, access_key, secret_key):
 
     print(f"Created profile '{profile_name}'")
 
-def get_aws_client(profile_name=None):
+def get_aws_client(profile_name: Optional[str] = None) -> Tuple[Any, Any]:
     # Check if profile provided in arguments 
     if profile_name:
         session = boto3.Session(profile_name=profile_name)
@@ -80,8 +81,8 @@ def get_aws_client(profile_name=None):
 
 
 
-# Use aws cli to pull in aws roles 
-def list_roles(iam_client):
+# Use aws cli to pull in aws roles
+def list_roles(iam_client: Any) -> List[Dict[str, Any]]:
     roles = []
     marker = None
     while True:
@@ -100,8 +101,8 @@ def list_roles(iam_client):
     vv("roles", roles)
     return roles
 
-# Use regex to extract account ids from policies 
-def extract_account_ids_from_trust_policies(roles):
+# Use regex to extract account ids from policies
+def extract_account_ids_from_trust_policies(roles: List[Dict[str, Any]]) -> Dict[str, List[str]]:
     account_to_roles = {}
 
     # Regex pattern for aws account IDs 
@@ -140,7 +141,7 @@ def extract_account_ids_from_trust_policies(roles):
 
     return account_to_roles
 
-def get_known_accounts():
+def get_known_accounts() -> Dict[str, str]:
     response = requests.get(githubURL)
     if response.status_code == 200:
         accounts_list = yaml.safe_load(response.text)
@@ -153,7 +154,7 @@ def get_known_accounts():
     else:
         raise Exception("Failed to fetch known AWS accounts from GitHub")
 
-def load_custom_accounts(filepath):
+def load_custom_accounts(filepath: str) -> Dict[str, str]:
     if not os.path.isfile(filepath):
         raise FileNotFoundError(f"Custom file not found: {filepath}")
     # Open and load custom file
@@ -168,10 +169,10 @@ def load_custom_accounts(filepath):
             id_to_vendor[acct_id] = vendor_name
     return id_to_vendor
 
-def resolve_vendor(account_id, known_accounts):
+def resolve_vendor(account_id: str, known_accounts: Dict[str, str]) -> str:
     return known_accounts.get(account_id, "Unknown")
 
-def present_results(account_to_roles, known_accounts):
+def present_results(account_to_roles: Dict[str, List[str]], known_accounts: Dict[str, str]) -> None:
     for account_id, roles in account_to_roles.items():
         vendor = resolve_vendor(account_id, known_accounts)
         print(f"{account_id} - {vendor}")
@@ -179,7 +180,7 @@ def present_results(account_to_roles, known_accounts):
             print(f"- {role}")
         print()
 
-def get_account_info(sts_client):
+def get_account_info(sts_client: Any) -> str:
     response = sts_client.get_caller_identity()
     accountId = response["Account"]
     callerArn = response["Arn"]
@@ -188,7 +189,7 @@ def get_account_info(sts_client):
 
 
 
-def main():
+def main() -> None:
 
 
     iam_client, sts_client = get_aws_client(args.profile)
