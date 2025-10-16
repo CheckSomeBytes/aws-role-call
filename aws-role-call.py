@@ -37,16 +37,35 @@ superVerbose = args.superVerbose
 
 # Build functions to easily add verbose functionality
 def v(printString: str, printValue: Any) -> None:
+    """Print verbose output if verbose or superVerbose mode is enabled.
+
+    Args:
+        printString: Label to print before the value
+        printValue: Value to print
+    """
     if verbose or superVerbose:
         print (str(printString)+": "+str(printValue))
 
 def vv(printString: str, printValue: Any) -> None:
+    """Print verbose output only if superVerbose mode is enabled.
+
+    Args:
+        printString: Label to print before the value
+        printValue: Value to print
+    """
     if superVerbose:
         print (str(printString)+": "+str(printValue))
 
 
 # Create new aws profile
 def create_profile(profile_name: str, access_key: str, secret_key: str) -> None:
+    """Create a new AWS profile in the credentials file.
+
+    Args:
+        profile_name: Name of the AWS profile to create
+        access_key: AWS access key ID
+        secret_key: AWS secret access key
+    """
     config = ConfigParser()
     config.read(AWS_CONFIG_FILE)
     # Check to see if profile already exists
@@ -63,6 +82,17 @@ def create_profile(profile_name: str, access_key: str, secret_key: str) -> None:
     print(f"Created profile '{profile_name}'")
 
 def get_aws_client(profile_name: Optional[str] = None) -> Tuple[Any, Any]:
+    """Get AWS IAM and STS clients using specified or newly created profile.
+
+    Args:
+        profile_name: Optional AWS profile name. If not provided, prompts user to create one
+
+    Returns:
+        Tuple containing (IAM client, STS client)
+
+    Raises:
+        Exception: If user declines to provide AWS credentials
+    """
     # Check if profile provided in arguments 
     if profile_name:
         session = boto3.Session(profile_name=profile_name)
@@ -84,6 +114,14 @@ def get_aws_client(profile_name: Optional[str] = None) -> Tuple[Any, Any]:
 
 # Use aws cli to pull in aws roles
 def list_roles(iam_client: Any) -> List[Dict[str, Any]]:
+    """Retrieve all IAM roles from AWS account with pagination support.
+
+    Args:
+        iam_client: Boto3 IAM client
+
+    Returns:
+        List of IAM role dictionaries
+    """
     roles = []
     marker = None
     while True:
@@ -104,6 +142,14 @@ def list_roles(iam_client: Any) -> List[Dict[str, Any]]:
 
 # Use regex to extract account ids from policies
 def extract_account_ids_from_trust_policies(roles: List[Dict[str, Any]]) -> Dict[str, List[str]]:
+    """Extract AWS account IDs from IAM role trust policies using regex.
+
+    Args:
+        roles: List of IAM role dictionaries
+
+    Returns:
+        Dictionary mapping account IDs to lists of role names that trust them
+    """
     account_to_roles = {}
 
     # Regex pattern for aws account IDs 
@@ -143,6 +189,14 @@ def extract_account_ids_from_trust_policies(roles: List[Dict[str, Any]]) -> Dict
     return account_to_roles
 
 def get_known_accounts() -> Dict[str, str]:
+    """Fetch known AWS account mappings from GitHub repository.
+
+    Returns:
+        Dictionary mapping account IDs to vendor names
+
+    Raises:
+        Exception: If GitHub fetch fails
+    """
     response = requests.get(GITHUB_URL)
     if response.status_code == 200:
         accounts_list = yaml.safe_load(response.text)
@@ -156,6 +210,17 @@ def get_known_accounts() -> Dict[str, str]:
         raise Exception("Failed to fetch known AWS accounts from GitHub")
 
 def load_custom_accounts(filepath: str) -> Dict[str, str]:
+    """Load custom AWS account mappings from a local YAML file.
+
+    Args:
+        filepath: Path to YAML file containing account mappings
+
+    Returns:
+        Dictionary mapping account IDs to vendor names
+
+    Raises:
+        FileNotFoundError: If the specified file doesn't exist
+    """
     if not os.path.isfile(filepath):
         raise FileNotFoundError(f"Custom file not found: {filepath}")
     # Open and load custom file
@@ -171,9 +236,24 @@ def load_custom_accounts(filepath: str) -> Dict[str, str]:
     return id_to_vendor
 
 def resolve_vendor(account_id: str, known_accounts: Dict[str, str]) -> str:
+    """Resolve an AWS account ID to its vendor name.
+
+    Args:
+        account_id: AWS account ID to resolve
+        known_accounts: Dictionary mapping account IDs to vendor names
+
+    Returns:
+        Vendor name if found, "Unknown" otherwise
+    """
     return known_accounts.get(account_id, "Unknown")
 
 def present_results(account_to_roles: Dict[str, List[str]], known_accounts: Dict[str, str]) -> None:
+    """Display the results of account/role analysis.
+
+    Args:
+        account_to_roles: Dictionary mapping account IDs to lists of role names
+        known_accounts: Dictionary mapping account IDs to vendor names
+    """
     for account_id, roles in account_to_roles.items():
         vendor = resolve_vendor(account_id, known_accounts)
         print(f"{account_id} - {vendor}")
@@ -182,6 +262,14 @@ def present_results(account_to_roles: Dict[str, List[str]], known_accounts: Dict
         print()
 
 def get_account_info(sts_client: Any) -> str:
+    """Get and display information about the current AWS account and caller.
+
+    Args:
+        sts_client: Boto3 STS client
+
+    Returns:
+        AWS account ID
+    """
     response = sts_client.get_caller_identity()
     accountId = response["Account"]
     callerArn = response["Arn"]
@@ -191,8 +279,11 @@ def get_account_info(sts_client: Any) -> str:
 
 
 def main() -> None:
+    """Main function to orchestrate AWS role trust policy analysis.
 
-
+    Retrieves IAM roles, extracts trusted account IDs from trust policies,
+    and displays results with vendor mappings from known accounts database.
+    """
     iam_client, sts_client = get_aws_client(args.profile)
     roles = list_roles(iam_client)
     accountId = get_account_info(sts_client)
