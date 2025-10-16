@@ -29,8 +29,6 @@ parser.add_argument('-V', '--superVerbose',  action='store_true', help="moreVerb
 parser.add_argument('-v', '--verbose',  action='store_true', help="verbose")
 parser.add_argument('-f', '--custom-file', help="Path to custom YAML file with known accounts")
 args = parser.parse_args()
-verbose = False
-superVerbose = False
 verbose = args.verbose
 superVerbose = args.superVerbose
 
