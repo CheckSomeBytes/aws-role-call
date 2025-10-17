@@ -24,13 +24,14 @@ print('''
 /_/  |_|__/|__//____/  /_/ |_|\____/_/\___/   \____/\__,_/_/_/
 ''')
 
-# parse arguments 
+# parse arguments
 parser = argparse.ArgumentParser(description="AWS IAM Role Trust Policy Auditor")
-parser.add_argument('--profile', help="AWS CLI profile name")
+parser.add_argument('-p', '--profile', help="AWS CLI profile name")
 parser.add_argument('-V', '--superVerbose',  action='store_true', help="moreVerbose")
 parser.add_argument('-v', '--verbose',  action='store_true', help="verbose")
-parser.add_argument('-f', '--custom-file', help="Path to custom YAML file with known accounts")
+parser.add_argument('-c', '--custom-file', help="Path to custom YAML file with known accounts")
 parser.add_argument('-o', '--output', choices=['text', 'json', 'csv'], default='text', help="Output format (default: text)")
+parser.add_argument('-f', '--output-file', help="Path to output file (default: stdout). For JSON format, use .json extension; for CSV, use .csv extension")
 args = parser.parse_args()
 verbose = args.verbose
 superVerbose = args.superVerbose
@@ -262,12 +263,13 @@ def present_results(account_to_roles: Dict[str, List[str]], known_accounts: Dict
             print(f"- {role}")
         print()
 
-def output_json(account_to_roles: Dict[str, List[str]], known_accounts: Dict[str, str]) -> None:
+def output_json(account_to_roles: Dict[str, List[str]], known_accounts: Dict[str, str], output_file: Optional[str] = None) -> None:
     """Output the results of account/role analysis in JSON format.
 
     Args:
         account_to_roles: Dictionary mapping account IDs to lists of role names
         known_accounts: Dictionary mapping account IDs to vendor names
+        output_file: Optional path to output file. If None, prints to stdout
     """
     results = []
     for account_id, roles in account_to_roles.items():
@@ -277,23 +279,42 @@ def output_json(account_to_roles: Dict[str, List[str]], known_accounts: Dict[str
             "vendor": vendor,
             "roles": roles
         })
-    print(json.dumps(results, indent=2))
 
-def output_csv(account_to_roles: Dict[str, List[str]], known_accounts: Dict[str, str]) -> None:
+    json_output = json.dumps(results, indent=2)
+
+    if output_file:
+        with open(output_file, 'w') as f:
+            f.write(json_output)
+        print(f"JSON output saved to: {output_file}")
+    else:
+        print(json_output)
+
+def output_csv(account_to_roles: Dict[str, List[str]], known_accounts: Dict[str, str], output_file: Optional[str] = None) -> None:
     """Output the results of account/role analysis in CSV format.
 
     Args:
         account_to_roles: Dictionary mapping account IDs to lists of role names
         known_accounts: Dictionary mapping account IDs to vendor names
+        output_file: Optional path to output file. If None, prints to stdout
     """
     import sys
-    writer = csv.writer(sys.stdout)
+
+    if output_file:
+        file_handle = open(output_file, 'w', newline='')
+        writer = csv.writer(file_handle)
+    else:
+        writer = csv.writer(sys.stdout)
+
     writer.writerow(["Account ID", "Vendor", "Role Name"])
 
     for account_id, roles in account_to_roles.items():
         vendor = resolve_vendor(account_id, known_accounts)
         for role in roles:
             writer.writerow([account_id, vendor, role])
+
+    if output_file:
+        file_handle.close()
+        print(f"CSV output saved to: {output_file}")
 
 def get_account_info(sts_client: Any) -> str:
     """Get and display information about the current AWS account and caller.
@@ -334,9 +355,9 @@ def main() -> None:
 
     # Output results in requested format
     if args.output == 'json':
-        output_json(account_to_roles, known_accounts)
+        output_json(account_to_roles, known_accounts, args.output_file)
     elif args.output == 'csv':
-        output_csv(account_to_roles, known_accounts)
+        output_csv(account_to_roles, known_accounts, args.output_file)
     else:
         present_results(account_to_roles, known_accounts)
 
