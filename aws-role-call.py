@@ -6,6 +6,8 @@ import re
 import yaml
 import requests
 import os
+import json
+import csv
 from configparser import ConfigParser
 import argparse
 from typing import List, Dict, Tuple, Optional, Any
@@ -28,6 +30,7 @@ parser.add_argument('--profile', help="AWS CLI profile name")
 parser.add_argument('-V', '--superVerbose',  action='store_true', help="moreVerbose")
 parser.add_argument('-v', '--verbose',  action='store_true', help="verbose")
 parser.add_argument('-f', '--custom-file', help="Path to custom YAML file with known accounts")
+parser.add_argument('-o', '--output', choices=['text', 'json', 'csv'], default='text', help="Output format (default: text)")
 args = parser.parse_args()
 verbose = args.verbose
 superVerbose = args.superVerbose
@@ -246,7 +249,7 @@ def resolve_vendor(account_id: str, known_accounts: Dict[str, str]) -> str:
     return known_accounts.get(account_id, "Unknown")
 
 def present_results(account_to_roles: Dict[str, List[str]], known_accounts: Dict[str, str]) -> None:
-    """Display the results of account/role analysis.
+    """Display the results of account/role analysis in text format.
 
     Args:
         account_to_roles: Dictionary mapping account IDs to lists of role names
@@ -258,6 +261,39 @@ def present_results(account_to_roles: Dict[str, List[str]], known_accounts: Dict
         for role in roles:
             print(f"- {role}")
         print()
+
+def output_json(account_to_roles: Dict[str, List[str]], known_accounts: Dict[str, str]) -> None:
+    """Output the results of account/role analysis in JSON format.
+
+    Args:
+        account_to_roles: Dictionary mapping account IDs to lists of role names
+        known_accounts: Dictionary mapping account IDs to vendor names
+    """
+    results = []
+    for account_id, roles in account_to_roles.items():
+        vendor = resolve_vendor(account_id, known_accounts)
+        results.append({
+            "account_id": account_id,
+            "vendor": vendor,
+            "roles": roles
+        })
+    print(json.dumps(results, indent=2))
+
+def output_csv(account_to_roles: Dict[str, List[str]], known_accounts: Dict[str, str]) -> None:
+    """Output the results of account/role analysis in CSV format.
+
+    Args:
+        account_to_roles: Dictionary mapping account IDs to lists of role names
+        known_accounts: Dictionary mapping account IDs to vendor names
+    """
+    import sys
+    writer = csv.writer(sys.stdout)
+    writer.writerow(["Account ID", "Vendor", "Role Name"])
+
+    for account_id, roles in account_to_roles.items():
+        vendor = resolve_vendor(account_id, known_accounts)
+        for role in roles:
+            writer.writerow([account_id, vendor, role])
 
 def get_account_info(sts_client: Any) -> str:
     """Get and display information about the current AWS account and caller.
@@ -291,11 +327,18 @@ def main() -> None:
 
     if args.custom_file:
         custom_accounts = load_custom_accounts(args.custom_file)
-        # Loops through accounts in custom file 
+        # Loops through accounts in custom file
         for acct_id, vendor in custom_accounts.items():
             if acct_id not in known_accounts:
                 known_accounts[acct_id] = vendor
-    present_results(account_to_roles, known_accounts)
+
+    # Output results in requested format
+    if args.output == 'json':
+        output_json(account_to_roles, known_accounts)
+    elif args.output == 'csv':
+        output_csv(account_to_roles, known_accounts)
+    else:
+        present_results(account_to_roles, known_accounts)
 
 if __name__ == "__main__":
     main()
